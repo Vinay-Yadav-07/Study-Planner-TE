@@ -1,0 +1,148 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Core models for AI Study Planner
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  username     String?  @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  plans       StudyPlan[]
+  sessions    StudySession[]
+  events      Event[]
+  uploads     UploadedFile[]
+  chatThreads ChatThread[]
+}
+
+model StudyPlan {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  subject   String
+  numDays   Int
+  status    PlanStatus @default(IN_PROGRESS)
+  settings  Json?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  days     PlanDay[]
+  sessions StudySession[]
+  events   Event[]
+  uploads  UploadedFile[]
+}
+
+model PlanDay {
+  id                String    @id @default(cuid())
+  planId            String
+  plan              StudyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  dayIndex          Int
+  date              DateTime?
+  topics            Json? // array of topic strings
+  notes             String?
+  instructions      String?
+  practiceQuestions Json?
+  completed         Boolean   @default(false)
+
+  checklistItems ChecklistItem[]
+
+  @@unique([planId, dayIndex])
+}
+
+model ChecklistItem {
+  id        String  @id @default(cuid())
+  planDayId String
+  planDay   PlanDay @relation(fields: [planDayId], references: [id], onDelete: Cascade)
+  text      String
+  done      Boolean @default(false)
+}
+
+model StudySession {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId      String?
+  plan        StudyPlan? @relation(fields: [planId], references: [id])
+  subject     String?
+  startedAt   DateTime   @default(now())
+  durationMin Int // total minutes studied
+  notes       String?
+}
+
+model Event {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  type        EventType
+  start       DateTime
+  end         DateTime?
+  planId      String?
+  plan        StudyPlan? @relation(fields: [planId], references: [id])
+}
+
+model UploadedFile {
+  id              String     @id @default(cuid())
+  userId          String
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  filename        String
+  mimeType        String
+  size            Int
+  textContent     String?
+  summary         String?
+  extractedTopics Json?
+  createdAt       DateTime   @default(now())
+  planId          String?
+  plan            StudyPlan? @relation(fields: [planId], references: [id])
+}
+
+model ChatThread {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String?
+  createdAt DateTime      @default(now())
+  messages  ChatMessage[]
+}
+
+model ChatMessage {
+  id        String     @id @default(cuid())
+  threadId  String
+  thread    ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  role      ChatRole
+  content   String
+  createdAt DateTime   @default(now())
+}
+
+enum PlanStatus {
+  IN_PROGRESS
+  COMPLETED
+  ARCHIVED
+}
+
+enum EventType {
+  DEADLINE
+  STUDY_SESSION
+  EXAM
+  REMINDER
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
